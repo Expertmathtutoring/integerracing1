@@ -1,142 +1,148 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <title>Pyramid Addition Game</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <style>
-    body { font-family: Arial, sans-serif; background: #f8fafc; text-align: center; margin: 20px;}
-    h1 { color: #2980b9; margin-top: 30px;}
-    .pyramid { margin: 32px auto 0 auto; display: flex; flex-direction: column; align-items: center;}
-    .row { display: flex; gap: 10px; margin: 8px 0;}
-    .cell { background: #fff; border: 2px solid #b1c7db; border-radius: 8px; width: 60px; height: 54px; display: flex; flex-direction: column; justify-content: center; align-items: center; font-size: 1.1em; position: relative;}
-    .cell input { width: 36px; font-size: 1.1em; text-align: center; border: 1px solid #c2d6e8; border-radius: 4px; margin-top: 2px;}
-    .cell.correct input { border-color: #27ae60; background: #eafaf1; }
-    .cell.incorrect input { border-color: #e74c3c; background: #faeaea; }
-    .cell.preset { background: #fcf5df; border-color: #d4b646; font-weight: bold;}
-    .hint { margin-top: 5px; font-size: 0.82em; color: #31708f; min-height: 18px; font-style: italic; display: none;}
-    .cell input:focus + .hint { display: block; }
-    button { margin: 24px 10px 0 10px; padding: 7px 22px; font-size: 1.07em; background: #2980b9; color: #fff; border: none; border-radius: 6px; cursor: pointer;}
-    button:hover { background: #21618c;}
-    #feedback { margin: 20px 0 0 0; font-size: 1.21em; font-weight: bold;}
-    @media (max-width: 600px) {
-      .cell { width: 36px; height: 36px; font-size: .96em;}
-      .cell input { width: 28px; }
-    }
-  </style>
+<meta charset="UTF-8" />
+<title>Minecraft Integer Racing Game</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #c6e2d8; margin: 0; text-align: center;}
+  h1 { color: #388e3c; margin: 24px 0 10px 0; }
+  .track { display: flex; justify-content: center; align-items: center; margin: 30px auto 16px auto;}
+  .tile { width: 48px; height: 48px; margin: 0 2px; border-radius: 8px; display: flex; align-items: center; justify-content: center;
+    background: #b0d486; box-shadow: 1px 1px 5px #2e46334d;}
+  .finish { background: #fbc02d!important; border: 2px solid #a6780d; font-weight: bold;}
+  .player { width: 40px; height: 40px; background: #6ab04c; border: 3px solid #445a31; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 1.3em;}
+  .player.mc { background: linear-gradient(135deg,#217337 50%,#bddc26 50%);}
+  #raceQuestion { font-size: 1.18em; margin-bottom: 12px;}
+  #answerBox { width: 60px; font-size: 1.08em; text-align: center; }
+  button { margin: 12px 6px 0 6px; padding: 8px 22px; font-size: 1.04em; background: #388e3c; color: #fff; border: none; border-radius: 6px; cursor: pointer;}
+  button:hover { background: #255134;}
+  #feedback { font-size: 1.13em; margin: 14px 0; font-weight: bold;}
+  #celebrate {font-size: 1.26em; color:#fbc02d; margin-top:16px;}
+  @media (max-width:600px) {
+    .tile { width: 28px; height: 28px;}
+    .player { width: 22px; height: 22px; font-size: 1em;}
+    #answerBox { width: 38px; }
+  }
+</style>
 </head>
 <body>
 
-<h1>Pyramid Addition Game</h1>
-<p>Solve from the bottom up: each block is the <b>sum</b> of the two below. Focus input for hint.</p>
-
-<div id="pyramid" class="pyramid"></div>
-<button id="checkBtn">Check</button>
-<button id="newBtn">New Game</button>
+<h1>Minecraft Integer Racing!</h1>
+<div class="track" id="raceTrack"></div>
+<div id="raceQuestion"></div>
+<input type="text" id="answerBox" placeholder="?" inputmode="numeric" autocomplete="off" />
+<button id="submitBtn">Submit</button>
+<button id="restartBtn">Restart</button>
 <div id="feedback"></div>
+<div id="celebrate"></div>
 
 <script>
-const LEVELS = 4; // number of pyramid rows (bottom to top)
-let pyramidData = []; // stores answer values [bottom-up]
+const TRACKLEN = 10; // Number of tiles to finish
+let playerPos = 0;
+let questions = [];
+let currentQ = 0;
 
 function randomInt(min, max) {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
-
-function buildPyramid() {
-  pyramidData = [];
-  const base = [];
-  for(let i = 0; i < LEVELS; i++) base.push(randomInt(-9, 9));
-  pyramidData.push(base);
-  for(let row = 1; row < LEVELS; row++) {
-    const prev = pyramidData[row - 1];
-    const curr = [];
-    for(let col = 0; col < prev.length - 1; col++) {
-      curr.push(prev[col] + prev[col + 1]);
-    }
-    pyramidData.push(curr);
-  }
+function randomOp() {
+  const ops = ['+', '-', '*'];
+  return ops[randomInt(0, ops.length-1)];
 }
 
-function renderPyramid() {
-  const pyramidDiv = document.getElementById('pyramid');
-  pyramidDiv.innerHTML = '';
-  for(let row = LEVELS - 1; row >= 0; row--) {
-    const rowDiv = document.createElement('div');
-    rowDiv.className = 'row';
-    for(let col = 0; col < pyramidData[row].length; col++) {
-      let cellDiv = document.createElement('div');
-      cellDiv.className = 'cell';
-      if(row === 0) cellDiv.classList.add('preset');
-      if(row === 0) {
-        cellDiv.textContent = pyramidData[0][col];
-      } else {
-        const input = document.createElement('input');
-        input.type = 'text';
-        input.setAttribute('data-row', row);
-        input.setAttribute('data-col', col);
-        input.inputMode = 'numeric';
-        cellDiv.appendChild(input);
-
-        const hint = document.createElement('div');
-        hint.className = 'hint';
-        const operand1 = pyramidData[row - 1][col];
-        const operand2 = pyramidData[row - 1][col + 1];
-        hint.textContent = `Hint: ${operand1 < 0 ? '(' + operand1 + ')' : operand1} + ${operand2 < 0 ? '(' + operand2 + ')' : operand2}`;
-        cellDiv.appendChild(hint);
-      }
-      rowDiv.appendChild(cellDiv);
-    }
-    pyramidDiv.appendChild(rowDiv);
-  }
-}
-
-function checkAnswers() {
-  let allCorrect = true;
-  const inputs = document.querySelectorAll('.cell input');
-  inputs.forEach(input => {
-    const row = parseInt(input.getAttribute('data-row'), 10);
-    const col = parseInt(input.getAttribute('data-col'), 10);
-    const val = input.value.trim();
-    const cellDiv = input.parentElement;
-    cellDiv.classList.remove('correct', 'incorrect');
-    if(val === '') {
-      allCorrect = false;
-      return;
-    }
-    const num = parseInt(val, 10);
-    if(isNaN(num)) {
-      allCorrect = false;
-      cellDiv.classList.add('incorrect');
-      return;
-    }
-    const answer = pyramidData[row][col];
-    if(num === answer) {
-      cellDiv.classList.add('correct');
-    } else {
-      cellDiv.classList.add('incorrect');
-      allCorrect = false;
-    }
-  });
-
-  const feedbackDiv = document.getElementById('feedback');
-  if(allCorrect) {
-    feedbackDiv.textContent = "✅ Well done! All answers are correct.";
+function makeQuestion() {
+  const op = randomOp();
+  let a, b;
+  if(op === '*') {
+    a = randomInt(-5, 7); b = randomInt(-3, 5);
   } else {
-    feedbackDiv.textContent = "❌ Some answers are incorrect. Try again!";
+    a = randomInt(-20, 20); b = randomInt(-20, 20);
+  }
+  let qTxt = `${a} ${op} ${b}`;
+  let ans;
+  switch(op) {
+    case '+': ans = a + b; break;
+    case '-': ans = a - b; break;
+    case '*': ans = a * b; break;
+  }
+  return { question: qTxt, answer: ans };
+}
+
+function genQuestions() {
+  questions = [];
+  for(let i=0;i<TRACKLEN;i++) questions.push(makeQuestion());
+}
+
+function renderTrack() {
+  const track = document.getElementById('raceTrack');
+  track.innerHTML = '';
+  for(let i = 0; i < TRACKLEN; i++) {
+    const tile = document.createElement('div');
+    tile.className = 'tile';
+    if(i === TRACKLEN-1) tile.classList.add('finish');
+    if(i === playerPos) {
+      const player = document.createElement('div');
+      player.className = 'player mc';
+      player.innerText = '🟩';
+      tile.appendChild(player);
+    }
+    track.appendChild(tile);
   }
 }
 
-document.getElementById('checkBtn').onclick = checkAnswers;
-document.getElementById('newBtn').onclick = () => {
-  buildPyramid();
-  renderPyramid();
-  document.getElementById('feedback').textContent = '';
+function renderQuestion() {
+  if(currentQ < TRACKLEN) {
+    document.getElementById('raceQuestion').innerHTML =
+      `Q${currentQ+1}: What is <b>${questions[currentQ].question}</b>?`;
+    document.getElementById('feedback').textContent = '';
+    document.getElementById('celebrate').textContent = '';
+    document.getElementById('answerBox').value = '';
+    document.getElementById('answerBox').focus();
+  } else {
+    document.getElementById('raceQuestion').textContent = '';
+    document.getElementById('feedback').textContent = '';
+    document.getElementById('answerBox').style.display = 'none';
+    document.getElementById('submitBtn').style.display = 'none';
+    document.getElementById('celebrate').innerHTML = '🏁 <b>You reached the finish!</b> 🎉<br>Play again for a new race!';
+  }
+}
+
+function submitAnswer() {
+  if(currentQ >= TRACKLEN) return;
+  const input = document.getElementById('answerBox').value.trim();
+  const feedback = document.getElementById('feedback');
+  if(input === '') { feedback.textContent = 'Enter your answer!'; return;}
+  const userAns = parseInt(input,10);
+  if(!Number.isFinite(userAns)) { feedback.textContent = 'Use numbers only.'; return;}
+  if(userAns === questions[currentQ].answer) {
+    feedback.textContent = '✅ Correct! Move forward.';
+    playerPos++;
+    currentQ++;
+    renderTrack();
+    setTimeout(renderQuestion, 850);
+  } else {
+    feedback.textContent = '❌ Incorrect. Try again.';
+  }
+}
+
+document.getElementById('submitBtn').onclick = submitAnswer;
+document.getElementById('answerBox').onkeydown = e => { if(e.key==='Enter') submitAnswer();}
+document.getElementById('restartBtn').onclick = () => {
+  genQuestions();
+  playerPos = 0; currentQ = 0;
+  document.getElementById('answerBox').style.display = 'inline';
+  document.getElementById('submitBtn').style.display = 'inline';
+  renderTrack();
+  renderQuestion();
+  document.getElementById('celebrate').textContent = '';
 };
 
 window.onload = () => {
-  buildPyramid();
-  renderPyramid();
+  genQuestions();
+  playerPos = 0; currentQ = 0;
+  renderTrack();
+  renderQuestion();
 };
 </script>
 </body>
